@@ -1,0 +1,177 @@
+
+========== settings.gradle ==========
+pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+rootProject.name = "wallet"
+include ':app'
+
+========== build.gradle ==========
+plugins { id 'com.android.application' version '8.5.2' apply false }
+
+========== app/build.gradle ==========
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.example.wallet'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.example.wallet'
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+}
+
+========== app/src/main/AndroidManifest.xml ==========
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:label="محفظتي" android:icon="@drawable/icon"
+        android:allowBackup="false" android:supportsRtl="true"
+        android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar">
+        <activity android:name=".MainActivity" android:exported="true"
+            android:configChanges="orientation|screenSize|keyboardHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
+
+========== app/src/main/java/com/example/wallet/MainActivity.java ==========
+package com.example.wallet;
+
+import android.app.Activity;
+import android.os.Bundle;
+import android.webkit.WebChromeClient;
+import android.webkit.WebView;
+
+public class MainActivity extends Activity {
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        WebView web = new WebView(this);
+        web.getSettings().setJavaScriptEnabled(true);
+        web.getSettings().setDomStorageEnabled(true);
+        web.setWebChromeClient(new WebChromeClient());
+        web.loadUrl("file:///android_asset/index.html");
+        setContentView(web);
+    }
+}
+
+========== app/src/main/res/drawable/icon.xml ==========
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#0F766E" android:pathData="M0,0h108v108h-108z"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M22,32h60a6,6 0,0 1,6 6v38a6,6 0,0 1,-6 6h-60a6,6 0,0 1,-6 -6v-38a6,6 0,0 1,6 -6z"/>
+    <path android:fillColor="#F59E0B" android:pathData="M66,48h22v18h-22a9,9 0,0 1,0 -18z"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M68,54a3,3 0,1 0,0.1 0z"/>
+</vector>
+
+========== app/src/main/assets/index.html ==========
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{margin:0;font-family:sans-serif;background:#f1f5f9;color:#0f172a;padding:16px}
+.card{background:#fff;border-radius:14px;padding:16px;margin-bottom:12px}
+.top{background:#0f766e;color:#fff;text-align:center}
+#bal{font-size:36px;font-weight:bold}
+input,button{width:100%;box-sizing:border-box;padding:12px;margin-top:8px;border-radius:10px;border:1px solid #cbd5e1;font-size:16px}
+button{border:0;color:#fff;background:#0f766e}
+.out{background:#b91c1c}
+li{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #e2e8f0;list-style:none}
+ul{padding:0;margin:0}
+</style>
+</head>
+<body>
+<div class="card top">رصيدك<div id="bal"></div></div>
+<div class="card">
+<input id="amt" inputmode="decimal" placeholder="المبلغ">
+<input id="note" placeholder="البيان أو اسم المستلم">
+<button onclick="add(1)">إيداع</button>
+<button class="out" onclick="add(-1)">سحب / تحويل</button>
+</div>
+<div class="card"><b>العمليات</b><ul id="list"></ul></div>
+<script>
+var KEY='wallet-ops';
+var ops=JSON.parse(localStorage.getItem(KEY)||'[]');
+function total(){return ops.reduce(function(s,o){return s+o.v},0)}
+function money(v){return (v/100).toFixed(2)}
+function digits(s){
+  return s.replace(/[٠-٩]/g,function(d){return '٠١٢٣٤٥٦٧٨٩'.indexOf(d)}).replace(/[٫,]/g,'.').trim();
+}
+function show(){
+  document.getElementById('bal').textContent=money(total());
+  var list=document.getElementById('list');
+  list.innerHTML='';
+  ops.slice().reverse().forEach(function(o){
+    var li=document.createElement('li'),a=document.createElement('span'),b=document.createElement('b');
+    a.textContent=o.n+' • '+o.d;
+    b.textContent=(o.v>0?'+':'-')+money(Math.abs(o.v));
+    b.style.color=o.v>0?'#0f766e':'#b91c1c';
+    li.appendChild(a);li.appendChild(b);list.appendChild(li);
+  });
+}
+function add(sign){
+  var amt=document.getElementById('amt'),note=document.getElementById('note');
+  var raw=digits(amt.value);
+  var v=Math.round(Number(raw)*100);
+  if(!/^\d+(\.\d{1,2})?$/.test(raw)||v<=0){alert('اكتب مبلغ صحيح');return}
+  if(sign<0&&v>total()){alert('الرصيد ما يكفي');return}
+  ops.push({v:sign*v,n:note.value.trim()||(sign>0?'إيداع':'سحب'),d:new Date().toLocaleDateString('en-GB')});
+  localStorage.setItem(KEY,JSON.stringify(ops));
+  amt.value='';note.value='';show();
+}
+show();
+</script>
+</body>
+</html>
+
+========== README.md ==========
+# محفظتي
+تطبيق محفظة إلكترونية تجريبي لأندرويد: إيداع، سحب، وسجل عمليات.
+البيانات محفوظة على الجهاز فقط (بدون قاعدة بيانات)، والفلوس فيه غير حقيقية.
+
+ملف APK تلقاه في صفحة Releases.
+
+========== .github/workflows/build.yml ==========
+name: Build APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip project
+        run: |
+          if [ -f wallet.zip ]; then
+            unzip -o wallet.zip && rm wallet.zip
+            git config user.name github-actions
+            git config user.email github-actions@github.com
+            git add -A
+            git commit -m "Add wallet source"
+            git push
+          fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - run: gradle assembleDebug
+      - name: Publish APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk wallet.apk
+          gh release create v${{ github.run_number }} wallet.apk --title "wallet v${{ github.run_number }}" --notes "APK"
